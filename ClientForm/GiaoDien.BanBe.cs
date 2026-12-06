@@ -24,7 +24,7 @@ namespace ClientForm
 
         private List<UserDto> friends = new();
         private bool showingSearchResults;
-        private bool loadingFriends;
+        private bool loadingFriends1;
 
         /// <summary>Gọi trong constructor GiaoDien, sau InitializeComponent().</summary>
         private void KhoiTaoBanBe()
@@ -38,8 +38,8 @@ namespace ClientForm
             }
 
             txt_TimKiemBan.PlaceholderText = "Tìm trong danh sách bạn, hoặc nhập tên rồi nhấn Enter để tìm người mới";
-            txt_TimKiemBan.TextChanged += txt_TimKiemBan_TextChanged;
-            txt_TimKiemBan.KeyDown += txt_TimKiemBan_KeyDown;
+            txt_TimKiemBan.TextChanged += txt_TimKiemBan_TextChanged1;
+            txt_TimKiemBan.KeyDown += txt_TimKiemBan_KeyDown1;
             btn_ThemBanBe.Click += btn_ThemBanBe_Click;
         }
 
@@ -47,8 +47,8 @@ namespace ClientForm
 
         private async Task TaiDanhSachBanBeAsync()
         {
-            if (loadingFriends) return;
-            loadingFriends = true;
+            if (loadingFriends1) return;
+            loadingFriends1 = true;
             try
             {
                 friends = await ApiClientManager.Api.GetFriendsAsync();
@@ -60,7 +60,7 @@ namespace ClientForm
             }
             finally
             {
-                loadingFriends = false;
+                loadingFriends1 = false;
             }
         }
 
@@ -102,7 +102,7 @@ namespace ClientForm
             await TaiDanhSachBanBeAsync();
         }
 
-        private void txt_TimKiemBan_TextChanged(object? sender, EventArgs e)
+        private void txt_TimKiemBan_TextChanged1(object? sender, EventArgs e)
         {
             // Đang xem kết quả tìm người mới mà xoá ô tìm kiếm: quay lại danh sách bạn.
             if (showingSearchResults && txt_TimKiemBan.Text.Trim().Length > 0) return;
@@ -110,7 +110,7 @@ namespace ClientForm
             VeDanhSachBanBe();
         }
 
-        private async void txt_TimKiemBan_KeyDown(object? sender, KeyEventArgs e)
+        private async void txt_TimKiemBan_KeyDown1(object? sender, KeyEventArgs e)
         {
             if (e.KeyCode != Keys.Enter) return;
             e.SuppressKeyPress = true;

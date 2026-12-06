@@ -971,7 +971,7 @@
             pnl_TaiKhoan.Controls.Add(lb_Info);
             pnl_TaiKhoan.Controls.Add(ln_UserEmail);
             pnl_TaiKhoan.Controls.Add(lb_Username);
-            pnl_TaiKhoan.Controls.Add(pictureBox1);
+            pnl_TaiKhoan.Controls.Add(Avatar);
             pnl_TaiKhoan.Controls.Add(lb_TieuDeTaiKhoan);
             pnl_TaiKhoan.Dock = DockStyle.Fill;
             pnl_TaiKhoan.Location = new Point(164, 0);
@@ -1119,16 +1119,16 @@
             lb_Username.TabIndex = 4;
             lb_Username.Text = "USERNAME";
             // 
-            // pictureBox1
+            // Avatar
             // 
-            pictureBox1.Anchor = AnchorStyles.Top;
-            pictureBox1.BackColor = SystemColors.ActiveCaption;
-            pictureBox1.Location = new Point(425, 91);
-            pictureBox1.Margin = new Padding(3, 4, 3, 4);
-            pictureBox1.Name = "pictureBox1";
-            pictureBox1.Size = new Size(80, 93);
-            pictureBox1.TabIndex = 3;
-            pictureBox1.TabStop = false;
+            Avatar.Anchor = AnchorStyles.Top;
+            Avatar.BackColor = SystemColors.ActiveCaption;
+            Avatar.Location = new Point(425, 91);
+            Avatar.Margin = new Padding(3, 4, 3, 4);
+            Avatar.Name = "Avatar";
+            Avatar.Size = new Size(80, 93);
+            Avatar.TabIndex = 3;
+            Avatar.TabStop = false;
             // 
             // lb_TieuDeTaiKhoan
             // 
