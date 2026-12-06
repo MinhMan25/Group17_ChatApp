@@ -13,7 +13,7 @@ namespace ClientForm
 {
     public partial class GiaoDien : Form
     {
-        
+
 
         private const string GlobalRoomId = "GLOBAL";
         private bool logoutRequestPending = false;
@@ -141,7 +141,7 @@ namespace ClientForm
             }
         }
 
-        
+
         private bool IsImageFile(string? fileName)
         {
             if (string.IsNullOrWhiteSpace(fileName))
@@ -219,7 +219,7 @@ namespace ClientForm
 
         private async void btn_DinhKemNhom_Click(object sender, EventArgs e)
         {
-            if(sendingGlobalMessage)
+            if (sendingGlobalMessage)
                 return;
             string content = txt_NoiDungNhom.Text.Trim();
             sendingGlobalMessage = true;
@@ -236,7 +236,7 @@ namespace ClientForm
                     var filePath = dialog.FileName;
                     //Kiem tra kich thuoc file truoc khi gui, neu lon hon 20MB thi hien thong bao loi
                     FileInfo fileInfo = new FileInfo(filePath);
-                    if(fileInfo.Length > 20 * 1024 * 1024)
+                    if (fileInfo.Length > 20 * 1024 * 1024)
                     {
                         MessageBox.Show(
                             "Kích thước tệp quá lớn. Vui lòng chọn tệp nhỏ hơn 20MB.",
@@ -463,6 +463,40 @@ namespace ClientForm
                 txt_EditUser.Text = user.Username;
                 txt_EditUser.ReadOnly = true;
                 txt_EditInfo.Text = user.Bio ?? "";
+                string displayName;
+                string[] parts = user.DisplayName.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length > 1)
+                    displayName = (parts[0][0].ToString() + parts[^1][0]).ToUpperInvariant();
+                else
+                    displayName = user.DisplayName.Length == 0 ? "?" : user.DisplayName.Substring(0, 1).ToUpperInvariant();
+                var initials = new Label
+                {
+                    Dock = DockStyle.Fill,
+                    Text = displayName,
+                    TextAlign = ContentAlignment.MiddleCenter,
+                    Font = new Font("Segoe UI", 9F, FontStyle.Bold),
+                    ForeColor = Color.FromArgb(30, 41, 59),
+                    BackColor = Color.Transparent
+                };
+                initials.Click += Avatar_Click;
+                Avatar.Controls.Add(initials);
+                if (!string.IsNullOrWhiteSpace(user.AvatarPath))
+                {
+                    try
+                    {
+                        Image? avatarimage = await ApiClientManager.Api.DownloadImageAsync(user.AvatarPath);
+                        if (avatarimage != null)
+                        {
+                            Avatar.Controls.Clear();
+                            Avatar.BackgroundImage = avatarimage;
+                            Avatar.BackgroundImageLayout = ImageLayout.Zoom;
+                        }
+                    }
+                    catch
+                    {
+                        // Nếu không tải được ảnh đại diện, vẫn hiển thị chữ cái đầu
+                    }
+                }
             }
             catch (ApiException ex)
             {
@@ -530,7 +564,7 @@ namespace ClientForm
                     "INVALID_EMAIL" => "Email không hợp lệ.",
                     "Email_EXISTS" => "Email đã được sử dụng.",
                     "CANNOT_CONNECT" => "Không thể kết nối tới WebService.",
-                    _=>ex.StatusCode==401 ? "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại." : "Không thể đổi email qua WebService."
+                    _ => ex.StatusCode == 401 ? "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại." : "Không thể đổi email qua WebService."
                 };
                 MessageBox.Show(errorMessage, "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
@@ -752,6 +786,87 @@ namespace ClientForm
         private void btn_DoiEmail_MouseLeave(object sender, EventArgs e)
         {
             btn_DoiEmail.BackColor = AppColors.Primary;
+        }
+
+        private async void btn_LuuInfo_Click(object sender, EventArgs e)
+        {
+            string newDisplayName = txt_EditDisplayUser.Text.Trim();
+            string newBio = txt_EditInfo.Text.Trim();
+            if (string.IsNullOrWhiteSpace(newDisplayName))
+            {
+                MessageBox.Show("Tên hiển thị không được để trống.", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            try
+            {
+                await ApiClientManager.Api.UpdateProfileAsync(newDisplayName, newBio);
+                MessageBox.Show("Cập nhật thông tin thành công!", "Zalu", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                await LoadAccountProfileAsync();
+
+            }
+            catch (AggregateException ex) when (ex.InnerException is ApiException apiEx)
+            {
+                string errorMessage = apiEx.Code switch
+                {
+                    "INVALID_BIO" => "Thông tin giới thiệu tối đa 200 ký tự.",
+                    _ => "Không thể cập nhật thông tin qua WebService."
+                };
+                MessageBox.Show(errorMessage, "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Cập nhật thông tin thất bại.\n" + ex.Message, "Lỗi kết nối", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void Avatar_Click(object sender, EventArgs e)
+        {
+            try
+            {
+                OpenFileDialog dialog = new OpenFileDialog();
+                dialog.Title = "Chọn ảnh đại diện";
+                dialog.Filter = "Tệp ảnh (*.jpg;*.jpeg;*.png;*.gif)|*.jpg;*.jpeg;*.png;*.gif|Tất cả tệp (*.*)|*.*";
+                dialog.Multiselect = false;
+                var dialogresult = dialog.ShowDialog();
+                if (dialogresult == DialogResult.OK)
+                {
+                    var filePath = dialog.FileName;
+                    FileInfo fileInfo = new FileInfo(filePath);
+                    if (fileInfo.Length > 5 * 1024 * 1024)
+                    {
+                        MessageBox.Show(
+                            "Kích thước ảnh quá lớn. Vui lòng chọn ảnh nhỏ hơn 5MB.",
+                            "Đổi ảnh đại diện thất bại",
+                            MessageBoxButtons.OK,
+                            MessageBoxIcon.Warning);
+                        return;
+                    }
+                    _ = ApiClientManager.Api.UploadAvatarAsync(filePath).ContinueWith(async task =>
+                    {
+                        if (task.IsFaulted)
+                        {
+                            MessageBox.Show(
+                                "Không thể tải ảnh đại diện lên WebService.\n" + task.Exception?.GetBaseException().Message,
+                                "Lỗi tải ảnh",
+                                MessageBoxButtons.OK,
+                                MessageBoxIcon.Warning);
+                        }
+                        else
+                        {
+                            await LoadAccountProfileAsync();
+                        }
+                    }, TaskScheduler.FromCurrentSynchronizationContext());
+                }
+
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    "Có lỗi khi đổi ảnh đại diện.\n" + ex.Message,
+                    "Lỗi",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
         }
     }
 }
