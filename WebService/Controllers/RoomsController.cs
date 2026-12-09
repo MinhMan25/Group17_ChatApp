@@ -24,7 +24,7 @@ public class RoomsController : ApiControllerBase
     [HttpGet("rooms")]
     public ActionResult<List<RoomDto>> ListRooms() => Db.Query(
         "SELECT r.RoomId, r.RoomType, r.CreatedAt, " +
-        "  CASE WHEN r.RoomType = 'Private' THEN o.DisplayName ELSE r.RoomName END AS Title, " +
+        "  CASE WHEN r.RoomType = 'Private' THEN o.DisplayName ELSE r.RoomName END AS Title, " + //Nếu là phòng nhóm(hoặc nhóm tổng): lấy thẳng cột r.RoomName trong bảng ChatRooms
         "  CASE WHEN r.RoomType = 'Private' THEN o.AvatarPath ELSE r.AvatarPath END AS Avatar, " +
         "  (SELECT COUNT(*) FROM RoomMembers x WHERE x.RoomId = r.RoomId) AS MemberCount, " +
         "  lm.Content, lm.FileName, lm.IsDeleted, lm.SentAt, lm.SenderName, o.IsOnline AS OtherIsOnline " +
@@ -35,7 +35,7 @@ public class RoomsController : ApiControllerBase
         "             WHERE m.RoomId = r.RoomId ORDER BY m.MessageId DESC) lm " +
         $"OUTER APPLY (SELECT TOP 1 u.DisplayName, u.AvatarPath, {Sql.IsOnline} " +
         "             FROM RoomMembers om JOIN Users u ON u.Username = om.Username " +
-        "             WHERE r.RoomType = 'Private' AND om.RoomId = r.RoomId AND om.Username <> @me) o " +
+        "             WHERE r.RoomType = 'Private' AND om.RoomId = r.RoomId AND om.Username <> @me) o " + //Nếu là phòng Private (chat 1-1): lấy DisplayName của người còn lại trong phòng
         "WHERE me.Username = @me " +
         "ORDER BY COALESCE(lm.SentAt, r.CreatedAt) DESC",
         new { me = Me },

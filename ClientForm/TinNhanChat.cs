@@ -1,6 +1,7 @@
 ﻿using ChatappZalu;
 using System;
 using System.Collections.Generic;
+using System.Drawing.Drawing2D;
 using System.Text;
 
 namespace ClientForm
@@ -27,7 +28,7 @@ namespace ClientForm
     /// nên trạng thái (tin đã vẽ, id tin cuối) không bị lẫn vào nhau.
     internal sealed class TinNhanChat : IDisposable
     {
-        private const int AvatarSize = 38;
+        private const int AvatarSize = 42;
         private const int Gap = 8;
 
         //Khung sẽ chứa tin nhắn. Đây là chỗ khiến class dùng lại được: mỗi đối tượng được truyền một flow khác nhau.
@@ -203,9 +204,11 @@ namespace ClientForm
                 Size = new Size(AvatarSize, AvatarSize),
                 Location = new Point(isMine ? rowWidth - AvatarSize - 8 : 8, (row.Height - AvatarSize) / 2),
                 BackColor = Color.FromArgb(203, 213, 225),
-                SizeMode = PictureBoxSizeMode.Zoom,
-                BorderStyle = BorderStyle.FixedSingle
+                SizeMode = PictureBoxSizeMode.StretchImage
             };
+            var region = new GraphicsPath();
+            region.AddEllipse(0, 0, AvatarSize, AvatarSize);
+            avatar.Region = new Region(region);
             //Hình hiển thị tạm là chữ cái nếu user không có ảnh
             var initials = new Label
             {
@@ -230,6 +233,17 @@ namespace ClientForm
             //Nếu user có ảnh thì tải lên thay vì chữ cái 
             if (avatarPaths.TryGetValue(message.Sender, out string? avatarPath) && !string.IsNullOrWhiteSpace(avatarPath))
                 _ = LoadAvatarAsync(avatar, initials, avatarPath); //Chạy ngầm, không chờ kết quả để giao diện không bị đứng.
+
+            avatar.Click += (s, e) =>
+            {
+                using var profileForm = new Profile(message.Sender, avatar.Image);
+                profileForm.ShowDialog();
+            };
+            initials.Click += (s, e) =>
+            {
+                using var profileForm = new Profile(message.Sender, avatar.Image);
+                profileForm.ShowDialog();
+            };
         }
 
         ////Căn lại các dòng tin khi khung chat đổi kích thước

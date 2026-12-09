@@ -41,19 +41,19 @@ namespace ClientForm
         private readonly System.Windows.Forms.Timer roomListTimer = new() { Interval = 5000 };
         private readonly System.Windows.Forms.Timer privateChatTimer = new() { Interval = 2000 };
 
-        private TinNhanChat privateChat = null!;
+        private TinNhanChat privateChat = null!;    // phụ trách quản lý khung chat riêng (flp_TinNhanCaNhan) và hiển thị tin nhắn
         private readonly Dictionary<string, string?> privateMemberAvatarPaths = new(StringComparer.OrdinalIgnoreCase);
 
         // Lần cuối mình đã xem mỗi phòng (theo LastMessageAt) - dùng để in đậm phòng có tin chưa đọc.
         private readonly Dictionary<string, DateTime?> lastSeenByRoom = new(StringComparer.OrdinalIgnoreCase);
 
         private List<RoomDto> rooms = new();
-        private string? currentPrivateRoomId;     // null = đang mở Nhóm chat tổng
+        private string? currentPrivateRoomId;     // RoomId của phòng đang mở trong khung chat riêng; nếu null nghĩa là đang mở Nhóm chat tổng.
         private int roomOpenVersion;              // tăng mỗi lần đổi phòng, để bỏ kết quả của phòng cũ trả về muộn
-        private bool roomsLoadedOnce;
-        private bool loadingRooms;
-        private bool pollingPrivate;
-        private bool sendingPrivate;
+        private bool roomsLoadedOnce; // Gọi VeDanhSachTroChuyen() lần đầu tiên thì coi như đã đọc hết, các lần sau thì phòng mới xuất hiện là chưa đọc.
+        private bool loadingRooms; // tránh trường hợp timer 5 giây chạy lại khi chưa xong
+        private bool pollingPrivate; // tránh trường hợp timer 2 giây chạy lại khi chưa xong
+        private bool sendingPrivate; // tránh gửi tin nhắn trùng khi bấm nút Gửi nhiều lần
         private string renderedRoomListKey = "";
         private Label headerAvatarInitials = null!;
         private Image? headerAvatarImage;
@@ -63,8 +63,8 @@ namespace ClientForm
         {
             privateChat = new TinNhanChat(flp_TinNhanCaNhan, privateMemberAvatarPaths);
 
-            roomListTimer.Tick += roomListTimer_Tick;
-            privateChatTimer.Tick += privateChatTimer_Tick;
+            roomListTimer.Tick += roomListTimer_Tick; // 5 giây tải lại danh sách trò chuyện
+            privateChatTimer.Tick += privateChatTimer_Tick; // 2 giây tải tin nhắn mới của phòng đang mở
 
             btn_Gui.Click += btn_Gui_Click;
             btn_DinhKem.Click += btn_DinhKem_Click;
@@ -102,7 +102,7 @@ namespace ClientForm
 
         // ================================================================ DANH SÁCH TRÒ CHUYỆN
 
-        private async void roomListTimer_Tick(object? sender, EventArgs e)
+        private async void roomListTimer_Tick(object? sender, EventArgs e) // 5 giây tải lại danh sách trò chuyện
         {
             if (pnl_Chat.Visible)
                 await TaiDanhSachTroChuyenAsync(showError: false);
@@ -111,7 +111,7 @@ namespace ClientForm
         /// <summary>GET /api/rooms rồi vẽ lại danh sách bên trái.</summary>
         private async Task TaiDanhSachTroChuyenAsync(bool showError = true)
         {
-            if (loadingRooms) return;
+            if (loadingRooms) return; // tránh trường hợp timer 5 giây chạy lại khi chưa xong
             loadingRooms = true;
             try
             {
@@ -119,7 +119,7 @@ namespace ClientForm
 
                 foreach (var room in list)
                 {
-                    if (!lastSeenByRoom.ContainsKey(room.RoomId))
+                    if (!lastSeenByRoom.ContainsKey(room.RoomId)) // lần đầu tiên thấy phòng này
                         // Lần tải đầu: coi như đã đọc hết. Phòng mới xuất hiện sau đó (người khác nhắn cho mình): chưa đọc.
                         lastSeenByRoom[room.RoomId] = roomsLoadedOnce ? null : room.LastMessageAt;
                 }
@@ -130,7 +130,7 @@ namespace ClientForm
                 if (openRoom != null) lastSeenByRoom[openId] = openRoom.LastMessageAt;
 
                 rooms = list;
-                roomsLoadedOnce = true;
+                roomsLoadedOnce = true; // đã tải xong ít nhất 1 lần, các phòng mới xuất hiện sau đó sẽ là chưa đọc.
                 VeDanhSachTroChuyen();
                 CapNhatTrangThaiOnlinePhongRieng();
             }
@@ -154,15 +154,15 @@ namespace ClientForm
         private void VeDanhSachTroChuyen(bool force = false)
         {
             string keyword = txt_TimKiem.Text.Trim();
-            string openId = currentPrivateRoomId ?? GlobalRoomId;
+            string openId = currentPrivateRoomId ?? GlobalRoomId; // phòng đang mở (null = Nhóm chat tổng)
             var shown = rooms
                 .Where(r => keyword.Length == 0 || r.RoomName.Contains(keyword, StringComparison.CurrentCultureIgnoreCase))
                 .ToList();
 
             string key = keyword + "|" + openId + "|" + flp_DanhSachChat.ClientSize.Width + "|" + string.Join(";",
-                shown.Select(r => $"{r.RoomId},{r.RoomName},{r.LastMessageAt:O},{r.LastMessage},{r.OtherIsOnline},{LaChuaDoc(r)}"));
-            if (!force && key == renderedRoomListKey) return;
-            renderedRoomListKey = key;
+                shown.Select(r => $"{r.RoomId},{r.RoomName},{r.LastMessageAt:O},{r.LastMessage},{r.OtherIsOnline},{LaChuaDoc(r)}")); // key gồm từ khóa tìm kiếm, phòng đang mở, chiều rộng control, và thông tin các phòng hiển thị
+            if (!force && key == renderedRoomListKey) return; // key không thay đổi, không cần vẽ lại
+            renderedRoomListKey = key; // cập nhật key mới
 
             flp_DanhSachChat.SuspendLayout();
             while (flp_DanhSachChat.Controls.Count > 0)
@@ -200,7 +200,7 @@ namespace ClientForm
             };
 
             var avatar = TaoAvatarTron(VietTat(room.RoomName), MauAvatar(room.RoomId), 44);
-            avatar.Location = new Point(10, 10);
+            avatar.Location = new Point(10, 10); 
             item.Controls.Add(avatar);
 
             if (room.RoomType == "Private" && room.OtherIsOnline == true)
@@ -211,7 +211,7 @@ namespace ClientForm
                 dot.BringToFront();
             }
 
-            var lbTime = new Label
+            var lbTime = new Label // giờ tin cuối
             {
                 AutoSize = false,
                 Text = DinhDangThoiGian(room.LastMessageAt),
@@ -221,23 +221,23 @@ namespace ClientForm
                 Location = new Point(width - 66, 10),
                 Size = new Size(58, 22)
             };
-            var lbName = new Label
+            var lbName = new Label //(Phía server trong RoomsController.cs đã dùng CASE trong SQL để quyết định sẵn giá trị trả về cho RoomDto.RoomName)
             {
                 AutoSize = false,
                 AutoEllipsis = true,
                 UseMnemonic = false,
-                Text = room.RoomName,
+                Text = room.RoomName, // tên phòng hoặc tên người kia nếu là chat riêng
                 Font = FontTenPhong,
                 ForeColor = AppColors.TextPrimary,
                 Location = new Point(64, 10),
                 Size = new Size(width - 64 - 70, 22)
             };
-            var lbLast = new Label
+            var lbLast = new Label // tin cuối
             {
                 AutoSize = false,
                 AutoEllipsis = true,
                 UseMnemonic = false,
-                Text = MoTaTinCuoi(room),
+                Text = MoTaTinCuoi(room), // Xác định xem tin cuối là của mình hay người khác để thêm "Bạn: " hay tên người gửi
                 Font = unread ? FontTinCuoiChuaDoc : FontTinCuoi,
                 ForeColor = unread ? AppColors.TextPrimary : AppColors.TextSecondary,
                 Location = new Point(64, 34),
@@ -261,8 +261,8 @@ namespace ClientForm
         {
             if (room.LastMessageAt == null) return false;
             if (room.RoomId == (currentPrivateRoomId ?? GlobalRoomId)) return false;
-            if (!lastSeenByRoom.TryGetValue(room.RoomId, out var seen) || seen == null) return true;
-            return room.LastMessageAt > seen;
+            if (!lastSeenByRoom.TryGetValue(room.RoomId, out var seen) || seen == null) return true;// chưa xem lần nào
+            return room.LastMessageAt > seen; // có tin mới hơn lần xem cuối
         }
 
         private string MoTaTinCuoi(RoomDto room)
@@ -270,7 +270,7 @@ namespace ClientForm
             if (room.LastMessage == null)
                 return room.RoomType == "Private" ? "Hãy gửi lời chào!" : room.MemberCount + " thành viên";
 
-            bool fromMe = string.Equals(room.LastSender, ApiClientManager.Api.DisplayName, StringComparison.Ordinal);
+            bool fromMe = string.Equals(room.LastSender, ApiClientManager.Api.DisplayName, StringComparison.Ordinal); // so sánh chính xác, không ignore case vì có thể trùng tên nhưng khác chữ hoa chữ thường
             if (fromMe) return "Bạn: " + room.LastMessage;
             if (room.RoomType == "Private" || string.IsNullOrEmpty(room.LastSender)) return room.LastMessage;
             return room.LastSender + ": " + room.LastMessage;
@@ -288,7 +288,7 @@ namespace ClientForm
 
         // ================================================================ MỞ PHÒNG
 
-        private async Task MoPhongAsync(string roomId)
+        private async Task MoPhongAsync(string roomId) // bấm vào một phòng trong danh sách trò chuyện
         {
             if (roomId == GlobalRoomId)
                 await MoChatTongAsync();
@@ -345,10 +345,10 @@ namespace ClientForm
 
                 privateMemberAvatarPaths.Clear();
                 foreach (var member in room.Members)
-                    privateMemberAvatarPaths[member.Username] = member.AvatarPath;
+                    privateMemberAvatarPaths[member.Username] = member.AvatarPath; // để hiển thị avatar trong khung chat riêng
 
-                HienThiTieuDePhong(room);
-                XoaKhungChatRieng();
+                HienThiTieuDePhong(room); // tên, chấm Online, avatar
+                XoaKhungChatRieng(); // xoá tin cũ (Dispose control cũ) trước khi thêm tin mới
                 foreach (var message in messages)
                     privateChat.AddMessage(message);
                 if (messages.Count == 0)
@@ -390,7 +390,7 @@ namespace ClientForm
 
         private void HienThiTieuDePhong(RoomDetailDto room)
         {
-            if (room.RoomType == "Private")
+            if (room.RoomType == "Private") // Hiển thị tên người kia và chấm Online, còn nhóm thì chỉ hiện tên nhóm và số thành viên
             {
                 var other = room.Members.FirstOrDefault(m =>
                     !string.Equals(m.Username, ApiClientManager.Api.Username, StringComparison.OrdinalIgnoreCase));
@@ -641,20 +641,28 @@ namespace ClientForm
             return MauAvatarList[sum % MauAvatarList.Length];
         }
 
-        private static Label TaoAvatarTron(string text, Color color, int size)
+        private static PictureBox TaoAvatarTron(string text, Color color, int size)
         {
-            var avatar = new Label
+            var avatar = new PictureBox
             {
-                AutoSize = false,
                 Size = new Size(size, size),
                 Text = text,
-                TextAlign = ContentAlignment.MiddleCenter,
                 Font = FontAvatar,
                 ForeColor = Color.White,
                 BackColor = color,
-                UseMnemonic = false
+                SizeMode = PictureBoxSizeMode.StretchImage
+            };
+            Label lb = new Label
+            {
+                Text = text,
+                Font = FontAvatar,
+                ForeColor = Color.White,
+                BackColor = Color.Transparent,
+                TextAlign = ContentAlignment.MiddleCenter,
+                Dock = DockStyle.Fill
             };
             BoTron(avatar);
+            avatar.Controls.Add(lb);
             return avatar;
         }
 
